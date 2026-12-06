@@ -3,5 +3,5 @@ server: postgresql (16, 9)
 skip locked: PASS (second worker saw no row)
 events nulled: 4 (org-a), other org kept: 4
 identity links left: 1 (org-b only), aggregates anonymised: 2
-audit target: ref_f661a9f3... detail: {"request_id": "af10504f-477f-4f67-be40-0795373af2ac", "identity_links_deleted": 1, "events_anonymised": 4, "aggregates_anonymised": 2, "batch_size": 2000, "status": "completed"}
+audit target: ref_f661a9f3... detail: {"request_id": "5063d2bb-15d7-4562-8d84-97a2517a8739", "identity_links_deleted": 1, "events_anonymised": 4, "aggregates_anonymised": 2, "batch_size": 2000, "status": "completed"}
 PASS postgres deletion smoke

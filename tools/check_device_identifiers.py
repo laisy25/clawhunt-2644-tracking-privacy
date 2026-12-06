@@ -30,6 +30,8 @@ DENY_PATTERNS = (
     r"\bmacAddress\b",
     r"\bgetMacAddress\b",
     r"\bgetSerialNumber\b",
+    r"\bopenudid\b",
+    r"\budid\b",
     r"\bwx\.reportAnalytics\b",
     r"\bwx\.reportMonitor\b",
     r"\breportAnalytics\b",

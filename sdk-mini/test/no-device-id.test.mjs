@@ -16,6 +16,8 @@ const DENY = [
   /\bandroidId\b/,
   /\bmacAddress\b/i,
   /\bgetMacAddress\b/,
+  /\bopenudid\b/i,
+  /\budid\b/i,
   /\breportAnalytics\b/,
   /\breportMonitor\b/,
   /\bgetSystemInfoSync\b/,
