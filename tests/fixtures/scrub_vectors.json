@@ -1,0 +1,84 @@
+{
+  "cases": [
+    {
+      "name": "phone plain",
+      "input": "13800138000",
+      "expected": "[PHONE]"
+    },
+    {
+      "name": "phone with +86",
+      "input": "+86 13800138000",
+      "expected": "[PHONE]"
+    },
+    {
+      "name": "phone inside sentence",
+      "input": "联系电话：13800138000。",
+      "expected": "联系电话：[PHONE]。"
+    },
+    {
+      "name": "phone too short stays",
+      "input": "1380013800",
+      "expected": "1380013800"
+    },
+    {
+      "name": "phone 12 digits stays",
+      "input": "138001380001",
+      "expected": "138001380001"
+    },
+    {
+      "name": "id card",
+      "input": "110101199003071234",
+      "expected": "[ID_CARD]"
+    },
+    {
+      "name": "id card lowercase x",
+      "input": "11010119900307123x",
+      "expected": "[ID_CARD]"
+    },
+    {
+      "name": "email",
+      "input": "member+trial@example.com",
+      "expected": "[EMAIL]"
+    },
+    {
+      "name": "email inside text",
+      "input": "邮箱 a.b-c@sub.example.cn 请查收",
+      "expected": "邮箱 [EMAIL] 请查收"
+    },
+    {
+      "name": "bank card 16",
+      "input": "6222021234567890",
+      "expected": "[BANK_CARD]"
+    },
+    {
+      "name": "bank card 19",
+      "input": "6222021234567890123",
+      "expected": "[BANK_CARD]"
+    },
+    {
+      "name": "bank card grouped",
+      "input": "6222 0212 3456 7890",
+      "expected": "[BANK_CARD]"
+    },
+    {
+      "name": "all four in one payload",
+      "input": "13800138000 / 110101199003071234 / a@b.co / 6222021234567890",
+      "expected": "[PHONE] / [ID_CARD] / [EMAIL] / [BANK_CARD]"
+    },
+    {
+      "name": "money untouched",
+      "input": "128800",
+      "expected": "128800"
+    },
+    {
+      "name": "order number untouched",
+      "input": "202412310001",
+      "expected": "202412310001"
+    },
+    {
+      "name": "date untouched",
+      "input": "2024-12-31",
+      "expected": "2024-12-31"
+    }
+  ]
+}

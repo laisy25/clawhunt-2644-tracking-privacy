@@ -1,0 +1,4 @@
+manifest: requirements.txt -> fastapi, uvicorn, sqlalchemy, pydantic
+manifest: requirements-test.txt -> pytest, httpx
+manifest: sdk-mini\package.json -> (none)
+PASS no third-party analytics SDK in dependency manifests

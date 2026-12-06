@@ -1,0 +1,4 @@
+# Synthetic fixture: the dependency scanner must reject this manifest.
+fastapi==0.115.0
+umeng-analytics==6.0.0
+sensorsdata-track==1.2.3

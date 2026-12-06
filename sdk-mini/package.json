@@ -1,0 +1,18 @@
+{
+  "name": "@member-space/track-sdk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Member-space mini-program tracking SDK: scrubs sensitive values before upload",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./patterns": "./src/patterns.mjs"
+  },
+  "scripts": {
+    "test": "node --test test"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
