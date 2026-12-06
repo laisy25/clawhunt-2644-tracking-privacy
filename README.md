@@ -24,6 +24,7 @@
 | `TRACK_ANON_SALT` | **是** | 无 | 匿名化 HMAC 盐，只从环境注入，缺失时拒绝哈希 |
 | `TRACK_BATCH_LIMIT` | 否 | `20` | 单次上报事件上限 |
 | `TRACK_DELETION_STALE_SECONDS` | 否 | `300` | running 状态超时回收阈值 |
+| `TRACK_DELETION_BATCH_SIZE` | 否 | `2000` | 注销任务每批处理的原始事件条数 |
 
 ## 快速开始
 
@@ -97,6 +98,7 @@ await tracker.flushWithRetry({ retries: 2 });
 | S3-MINI 会员小程序 v1 | 宿主注入 `transport`、`anonId`、`contactId` | 登录成功后写入 `anon_id` 存储键 |
 | S2-CRM CRM 核心对象 | 事件里的 `contact_id` 为字符串 | 换成 CRM 的联系人主键即可 |
 | S2-IAM 身份 | `X-Org-Id`/`X-Site-Id` 头 | 换成 token 解析，位置在 `app/api/routes.py:org_context` |
+| 数据库 schema | 本地 `create_all` 建表 | 上线前由独立 schema 变更工单执行 Alembic 迁移 |
 
 ## CI
 
@@ -104,7 +106,11 @@ await tracker.flushWithRetry({ retries: 2 });
 
 1. `python`：pytest + 两个静态检查；
 2. `sdk`：`node --test`（14 个用例）；
-3. `dependency-manifest`：断言依赖清单不含第三方分析 SDK。
+3. `dependency-manifest`：黑白名单双保险——已知分析 SDK 命中即失败，且任何不在
+   `APPROVED_DEPENDENCIES` 白名单里的依赖同样失败，lock 文件也在扫描范围内。
+
+设备标识静态检查同时扫描 `sdk-mini/src`、`sdk-mini/dist`、`sdk-mini/build`；
+命中即 CI 失败，不允许合并；确需新增字段先走合规评审并更新本清单。
 
 ## 数据合规
 

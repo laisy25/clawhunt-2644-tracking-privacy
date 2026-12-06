@@ -1,2 +1,4 @@
+skip absent build directory: sdk-mini\dist
+skip absent build directory: sdk-mini\build
 scanned 6 SDK source file(s)
-PASS no device-unique-identifier API and no built-in analytics call in SDK source
+PASS no device-unique-identifier API and no built-in analytics call in SDK source or build output

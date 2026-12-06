@@ -45,3 +45,4 @@ def test_inventory_documents_columns_and_minimisation():
     assert "设备唯一标识" in text
     assert "不上报" in text or "不收集" in text
     assert "注销" in text
+    assert "登记流程" in text

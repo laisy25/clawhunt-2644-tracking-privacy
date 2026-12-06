@@ -165,6 +165,51 @@ def test_failed_request_is_requeued_and_completes(engine, monkeypatch):
         assert stored.attempts == 2
 
 
+def test_deletion_batches_cover_every_page_of_raw_events(engine):
+    factory = db.get_session_factory()
+    with factory() as session:
+        session.add(
+            TrackIdentityLink(
+                org_id="org-a", site_id="site-1", contact_id="contact-1", anon_id="anon-1"
+            )
+        )
+        for index in range(5):
+            session.add(
+                TrackEvent(
+                    org_id="org-a",
+                    site_id="site-1",
+                    event_key="page_view",
+                    anon_id="anon-1",
+                    contact_id="contact-1",
+                    props={"route": f"p{index}"},
+                )
+            )
+        request = enqueue_deletion(
+            session, org_id="org-a", site_id="site-1", contact_id="contact-1"
+        )
+        session.commit()
+        request_id = request.id
+
+    results = run_pending(factory, batch_size=2)
+    assert results[0]["status"] == "completed"
+    assert results[0]["events_anonymised"] == 5
+    assert results[0]["batch_size"] == 2
+
+    with factory() as session:
+        assert _count(session, TrackEvent, TrackEvent.org_id == "org-a") == 5
+        assert _count(
+            session,
+            TrackEvent,
+            TrackEvent.org_id == "org-a",
+            TrackEvent.contact_id.is_not(None),
+        ) == 0
+        audit = session.scalars(
+            select(AuditLog).where(AuditLog.action == "member.deletion.completed")
+        ).one()
+        assert audit.detail["batch_size"] == 2
+        assert session.get(DeletionRequest, request_id).status == "completed"
+
+
 def test_stale_running_request_is_reclaimed(engine):
     factory = db.get_session_factory()
     with factory() as session:

@@ -13,6 +13,20 @@ import re
 import sys
 from pathlib import Path
 
+# Dual gate: known third-party analytics SDKs (denylist) AND any dependency
+# outside the reviewed allowlist (so a brand-new analytics SDK cannot slip in
+# just because its name is not on the denylist yet).
+APPROVED_DEPENDENCIES = frozenset(
+    {
+        "fastapi",
+        "uvicorn",
+        "sqlalchemy",
+        "pydantic",
+        "pytest",
+        "httpx",
+    }
+)
+
 ANALYTICS_TOKENS = (
     "umeng",
     "sensorsdata",
@@ -52,6 +66,10 @@ DEFAULT_MANIFESTS = (
     "requirements-test.txt",
     "sdk-mini/package.json",
 )
+OPTIONAL_MANIFESTS = (
+    "sdk-mini/package-lock.json",
+    "package-lock.json",
+)
 
 
 def normalize(name: str) -> str:
@@ -79,9 +97,30 @@ def parse_package_json(path: Path) -> list[str]:
     return names
 
 
+
+def parse_lockfile(path: Path) -> list[str]:
+    """Return every package name from an npm package-lock.json (v1/v2/v3)."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    names: set[str] = set()
+    packages = data.get("packages")
+    if isinstance(packages, dict):
+        for key in packages:
+            if key.startswith("node_modules/"):
+                names.add(key.rsplit("node_modules/", 1)[-1])
+    dependencies = data.get("dependencies")
+    if isinstance(dependencies, dict):
+        for key, value in dependencies.items():
+            names.add(key)
+            if isinstance(value, dict) and isinstance(value.get("dependencies"), dict):
+                names.update(value["dependencies"].keys())
+    return sorted(names)
+
+
 def parse_manifest(path: Path) -> list[str]:
     if path.name == "package.json":
         return parse_package_json(path)
+    if path.name.endswith("package-lock.json"):
+        return parse_lockfile(path)
     if path.suffix == ".txt":
         return parse_requirements(path)
     if path.name == "pyproject.toml":
@@ -111,21 +150,38 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     root = Path(args.cwd)
-    manifests = [root / item for item in (args.manifests or DEFAULT_MANIFESTS)]
-    report: dict = {"manifests": [], "violations": []}
+    explicit = args.manifests is not None
+    requested = list(args.manifests) if explicit else list(DEFAULT_MANIFESTS)
+    manifests = [root / item for item in requested]
+    if not explicit:
+        manifests.extend(root / item for item in OPTIONAL_MANIFESTS if (root / item).exists())
+    report: dict = {"manifests": [], "violations": [], "unapproved": []}
 
     for path in manifests:
         if not path.exists():
-            print(f"FAIL missing manifest: {path}", file=sys.stderr)
-            return 1
+            if explicit:
+                print(f"FAIL missing manifest: {path}", file=sys.stderr)
+                return 1
+            continue
         try:
             names = parse_manifest(path)
         except (json.JSONDecodeError, OSError) as exc:
             print(f"FAIL unreadable manifest {path}: {exc}", file=sys.stderr)
             return 1
         hits = find_analytics(names)
-        report["manifests"].append({"path": str(path), "packages": names, "violations": hits})
+        unapproved = [
+            name for name in names if normalize(name) not in APPROVED_DEPENDENCIES
+        ]
+        report["manifests"].append(
+            {
+                "path": str(path),
+                "packages": names,
+                "violations": hits,
+                "unapproved": unapproved,
+            }
+        )
         report["violations"].extend(f"{path}: {hit}" for hit in hits)
+        report["unapproved"].extend(f"{path}: {name}" for name in unapproved)
 
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -137,10 +193,14 @@ def main(argv: list[str] | None = None) -> int:
             print("FAIL third-party analytics SDK detected:")
             for violation in report["violations"]:
                 print(f"  - {violation}")
-        else:
-            print("PASS no third-party analytics SDK in dependency manifests")
+        if report["unapproved"]:
+            print("FAIL dependency outside the reviewed allowlist (compliance review required):")
+            for item in report["unapproved"]:
+                print(f"  - {item}")
+        if not report["violations"] and not report["unapproved"]:
+            print("PASS no third-party analytics SDK and every dependency is allowlisted")
 
-    return 1 if report["violations"] else 0
+    return 1 if (report["violations"] or report["unapproved"]) else 0
 
 
 if __name__ == "__main__":

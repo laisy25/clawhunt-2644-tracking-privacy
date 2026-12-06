@@ -110,16 +110,83 @@ def requeue_failed(session: Session, max_attempts: int = 3) -> int:
     return int(result.rowcount or 0)
 
 
+def _batch_size(override: int | None = None) -> int:
+    if override:
+        return max(1, override)
+    return max(1, load_settings().deletion_batch_size)
+
+
+def _null_event_contact_ids(
+    session: Session, org_id: str, contact_id: str, batch_size: int
+) -> int:
+    """Clear contact_id in bounded batches so a big table is never locked at once."""
+    total = 0
+    while True:
+        ids = session.scalars(
+            select(TrackEvent.id)
+            .where(TrackEvent.org_id == org_id, TrackEvent.contact_id == contact_id)
+            .limit(batch_size)
+        ).all()
+        if not ids:
+            break
+        result = session.execute(
+            update(TrackEvent)
+            .where(TrackEvent.id.in_(ids))
+            .values(contact_id=None, updated_at=utcnow())
+        )
+        total += int(result.rowcount or 0)
+        session.commit()
+    return total
+
+
+def _anonymise_aggregates(
+    session: Session, org_id: str, contact_id: str, secret: str, batch_size: int
+) -> int:
+    total = 0
+    while True:
+        rows = session.scalars(
+            select(TrackDailyAggregate)
+            .where(
+                TrackDailyAggregate.org_id == org_id,
+                TrackDailyAggregate.contact_id == contact_id,
+            )
+            .limit(batch_size)
+        ).all()
+        if not rows:
+            break
+        for row in rows:
+            row.contact_id = None
+            row.anon_id = anonymise_anon_id(row.anon_id, secret)
+            row.updated_at = utcnow()
+        total += len(rows)
+        session.commit()
+    return total
+
+
 def process_deletion(
-    session: Session, request: DeletionRequest, *, salt: str | None = None
+    session: Session,
+    request: DeletionRequest,
+    *,
+    salt: str | None = None,
+    batch_size: int | None = None,
 ) -> dict[str, Any]:
-    """Run the purge for one claimed request; caller owns the transaction."""
+    """Run the purge for one claimed request.
+
+    Identity links go first, then raw-event contact_id is nulled and aggregates
+    are anonymised in bounded batches (committed per batch), so a large
+    track_event table is never locked by one long transaction. Every step is
+    idempotent: a re-run after a crash continues where the last batch stopped.
+    """
     if request.status == "completed":
         return {"request_id": request.id, "skipped": True, "status": "completed"}
 
     secret = _require_salt(salt)
+    size = _batch_size(batch_size)
     org_id = request.org_id
     contact_id = request.contact_id
+    request_id = request.id
+    site_id = request.site_id
+    requested_by = request.requested_by
 
     links = session.execute(
         delete(TrackIdentityLink).where(
@@ -127,26 +194,12 @@ def process_deletion(
             TrackIdentityLink.contact_id == contact_id,
         )
     ).rowcount or 0
+    session.commit()
 
-    events = session.execute(
-        update(TrackEvent)
-        .where(TrackEvent.org_id == org_id, TrackEvent.contact_id == contact_id)
-        .values(contact_id=None, updated_at=utcnow())
-    ).rowcount or 0
+    events = _null_event_contact_ids(session, org_id, contact_id, size)
+    aggregates = _anonymise_aggregates(session, org_id, contact_id, secret, size)
 
-    aggregates = 0
-    rows = session.scalars(
-        select(TrackDailyAggregate).where(
-            TrackDailyAggregate.org_id == org_id,
-            TrackDailyAggregate.contact_id == contact_id,
-        )
-    ).all()
-    for row in rows:
-        row.contact_id = None
-        row.anon_id = anonymise_anon_id(row.anon_id, secret)
-        row.updated_at = utcnow()
-        aggregates += 1
-
+    request = session.get(DeletionRequest, request_id)
     request.status = "completed"
     request.completed_at = utcnow()
     request.updated_at = utcnow()
@@ -155,16 +208,17 @@ def process_deletion(
     session.add(
         AuditLog(
             org_id=org_id,
-            site_id=request.site_id,
-            actor_id=request.requested_by,
+            site_id=site_id,
+            actor_id=requested_by,
             action="member.deletion.completed",
             target_type="contact",
             target_id=hash_identifier(contact_id, secret),
             detail={
-                "request_id": request.id,
+                "request_id": request_id,
                 "identity_links_deleted": links,
                 "events_anonymised": events,
                 "aggregates_anonymised": aggregates,
+                "batch_size": size,
                 "status": "completed",
             },
         )
@@ -176,6 +230,7 @@ def process_deletion(
         "identity_links_deleted": links,
         "events_anonymised": events,
         "aggregates_anonymised": aggregates,
+        "batch_size": size,
         "status": "completed",
     }
 
@@ -201,7 +256,11 @@ def _claim_one(session: Session) -> DeletionRequest | None:
 
 
 def run_pending(
-    session_factory, *, limit: int = 20, salt: str | None = None
+    session_factory,
+    *,
+    limit: int = 20,
+    salt: str | None = None,
+    batch_size: int | None = None,
 ) -> list[dict[str, Any]]:
     """Worker entry point: claim and process up to *limit* requests."""
     results: list[dict[str, Any]] = []
@@ -211,18 +270,21 @@ def run_pending(
             request = _claim_one(session)
             if request is None:
                 return results
+            request_id = request.id
             try:
-                results.append(process_deletion(session, request, salt=salt))
+                results.append(
+                    process_deletion(session, request, salt=salt, batch_size=batch_size)
+                )
                 session.commit()
             except Exception as exc:  # noqa: BLE001 - recorded for retry
                 session.rollback()
-                failed = session.get(DeletionRequest, request.id)
+                failed = session.get(DeletionRequest, request_id)
                 if failed is not None:
                     failed.status = "failed"
                     failed.last_error = str(exc)[:500]
                     failed.updated_at = utcnow()
                     session.commit()
-                results.append({"request_id": request.id, "status": "failed", "error": str(exc)})
+                results.append({"request_id": request_id, "status": "failed", "error": str(exc)})
         finally:
             session.close()
     return results

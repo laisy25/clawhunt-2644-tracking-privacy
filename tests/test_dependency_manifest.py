@@ -35,6 +35,19 @@ def test_scanner_rejects_analytics_sdk_fixture():
     assert "sensorsdata-track" in result.stdout
 
 
+def test_allowlist_catches_an_unknown_analytics_sdk():
+    result = run_tool("--manifests", "tests/fixtures/unknown-requirements.txt")
+    assert result.returncode == 1
+    assert "novel-insight-sdk" in result.stdout
+    assert "allowlist" in result.stdout
+
+
+def test_lockfile_is_scanned_too():
+    result = run_tool("--manifests", "tests/fixtures/bad-package-lock.json")
+    assert result.returncode == 1
+    assert "mixpanel" in result.stdout
+
+
 def test_sdk_package_declares_no_runtime_dependencies():
     manifest = json.loads((ROOT / "sdk-mini" / "package.json").read_text(encoding="utf-8"))
     assert manifest["dependencies"] == {}

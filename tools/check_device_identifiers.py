@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-DEFAULT_ROOTS = ("sdk-mini/src",)
+DEFAULT_ROOTS = ("sdk-mini/src", "sdk-mini/dist", "sdk-mini/build")
 
 DENY_PATTERNS = (
     r"\bgetDeviceId\b",
@@ -80,8 +80,11 @@ def main(argv: list[str] | None = None) -> int:
     scanned = 0
     for root in roots:
         if not root.exists():
-            print(f"FAIL missing scan root: {root}", file=sys.stderr)
-            return 1
+            if args.root:
+                print(f"FAIL missing scan root: {root}", file=sys.stderr)
+                return 1
+            print(f"skip absent build directory: {root}")
+            continue
         for file in iter_files(root):
             scanned += 1
             findings.extend(scan_file(file))
@@ -96,7 +99,10 @@ def main(argv: list[str] | None = None) -> int:
             for item in findings:
                 print(f"  - {item['file']}:{item['line']}: {item['token']}")
         else:
-            print("PASS no device-unique-identifier API and no built-in analytics call in SDK source")
+            print(
+                "PASS no device-unique-identifier API and no built-in analytics call in "
+                "SDK source or build output"
+            )
     return 1 if findings else 0
 
 

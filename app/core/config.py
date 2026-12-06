@@ -14,6 +14,7 @@ class Settings:
     anon_salt: str
     batch_limit: int
     deletion_stale_seconds: int
+    deletion_batch_size: int
 
 
 def load_settings() -> Settings:
@@ -23,6 +24,7 @@ def load_settings() -> Settings:
         anon_salt=os.environ.get("TRACK_ANON_SALT", ""),
         batch_limit=int(os.environ.get("TRACK_BATCH_LIMIT", str(DEFAULT_BATCH_LIMIT))),
         deletion_stale_seconds=int(os.environ.get("TRACK_DELETION_STALE_SECONDS", "300")),
+        deletion_batch_size=int(os.environ.get("TRACK_DELETION_BATCH_SIZE", "2000")),
     )
 
 

@@ -1,5 +1,5 @@
 # ClawHunt #2644 verification transcript
-# generated: 2026-12-06 08:05:21
+# generated: 2026-12-06 08:12:42
 # python: 3.14.0
 # node: v24.14.0
 
@@ -8,25 +8,25 @@
 ==============================================================================
 ============================= test session starts =============================
 platform win32 -- Python 3.14.0, pytest-9.2.0, pluggy-1.7.0
-Using --randomly-seed=2626442771
+Using --randomly-seed=4101161543
 rootdir: C:\Users\36315\Documents\deepseek-harness\default-workspace\deliveries\clawhunt-2644
 configfile: pytest.ini
 testpaths: tests
 plugins: anyio-4.15.1, hypothesis-6.170.28, asyncio-1.5.0, cov-7.1.0, randomly-5.1.0, rerunfailures-16.7, xdist-3.8.0
 asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
-collected 49 items
+collected 52 items
 
-tests\test_scrub_pii.py .......................                          [ 46%]
-tests\test_device_identifier_scan.py ..                                  [ 51%]
-tests\test_registry.py ....                                              [ 59%]
-tests\test_dependency_manifest.py ...                                    [ 65%]
-tests\test_sdk_node_suite.py .                                           [ 67%]
-tests\test_inventory_doc.py ...                                          [ 73%]
-tests\test_deletion_task.py .....                                        [ 83%]
-tests\test_track_api.py ........                                         [100%]
+tests\test_inventory_doc.py ...                                          [  5%]
+tests\test_deletion_task.py ......                                       [ 17%]
+tests\test_track_api.py ........                                         [ 32%]
+tests\test_device_identifier_scan.py ..                                  [ 36%]
+tests\test_dependency_manifest.py .....                                  [ 46%]
+tests\test_sdk_node_suite.py .                                           [ 48%]
+tests\test_registry.py ....                                              [ 55%]
+tests\test_scrub_pii.py .......................                          [100%]
 
 ============================== warnings summary ===============================
-tests/test_track_api.py::test_device_identifier_payload_is_rejected
+tests/test_track_api.py::test_server_scrubs_props_even_if_client_did_not
   C:\Users\36315\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
@@ -36,25 +36,25 @@ tests/test_track_api.py::test_unknown_event_is_rejected
     result = context.run(func, *args)
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======================= 49 passed, 3 warnings in 2.91s ========================
+======================= 52 passed, 3 warnings in 3.49s ========================
 
 ==============================================================================
 2. node --test (4 files)
 ==============================================================================
-✔ the SDK knows exactly 13 unique events (0.5486ms)
-✔ identity linkage flags are explicit (0.1208ms)
-✔ SDK source never touches device identifiers or built-in analytics (2.7759ms)
-✔ shared vectors: four sensitive formats are replaced (0.7955ms)
-✔ scrubbed text is stable when scrubbed twice (0.2596ms)
-✔ nested props are scrubbed recursively (0.5407ms)
-✔ numeric values matching a sensitive format are replaced (0.0804ms)
-✔ placeholders are never re-matched (0.0894ms)
-✔ track() scrubs before the transport sees the payload (0.9614ms)
-✔ non-linked event strips contact_id in queue (1.3064ms)
-✔ unknown events and missing anonId are rejected locally (0.3627ms)
-✔ failed flush keeps the queue and retry sends it exactly once (0.7119ms)
-✔ queue is bounded and counts dropped events (0.178ms)
-✔ maxBatch above the server limit is refused (0.0944ms)
+✔ the SDK knows exactly 13 unique events (0.5781ms)
+✔ identity linkage flags are explicit (0.1425ms)
+✔ SDK source never touches device identifiers or built-in analytics (2.7241ms)
+✔ shared vectors: four sensitive formats are replaced (0.7663ms)
+✔ scrubbed text is stable when scrubbed twice (0.2663ms)
+✔ nested props are scrubbed recursively (0.6072ms)
+✔ numeric values matching a sensitive format are replaced (0.0888ms)
+✔ placeholders are never re-matched (0.0898ms)
+✔ track() scrubs before the transport sees the payload (1.0232ms)
+✔ non-linked event strips contact_id in queue (1.8424ms)
+✔ unknown events and missing anonId are rejected locally (0.4647ms)
+✔ failed flush keeps the queue and retry sends it exactly once (0.8489ms)
+✔ queue is bounded and counts dropped events (0.2167ms)
+✔ maxBatch above the server limit is refused (0.1065ms)
 ℹ tests 14
 ℹ suites 0
 ℹ pass 14
@@ -62,7 +62,7 @@ tests/test_track_api.py::test_unknown_event_is_rejected
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 134.148
+ℹ duration_ms 140.8181
 
 ==============================================================================
 3. tools/check_dependencies.py (acceptance #3)
@@ -70,10 +70,12 @@ tests/test_track_api.py::test_unknown_event_is_rejected
 manifest: requirements.txt -> fastapi, uvicorn, sqlalchemy, pydantic
 manifest: requirements-test.txt -> pytest, httpx
 manifest: sdk-mini\package.json -> (none)
-PASS no third-party analytics SDK in dependency manifests
+PASS no third-party analytics SDK and every dependency is allowlisted
 
 ==============================================================================
 4. tools/check_device_identifiers.py (no device unique ids)
 ==============================================================================
+skip absent build directory: sdk-mini\dist
+skip absent build directory: sdk-mini\build
 scanned 6 SDK source file(s)
-PASS no device-unique-identifier API and no built-in analytics call in SDK source
+PASS no device-unique-identifier API and no built-in analytics call in SDK source or build output

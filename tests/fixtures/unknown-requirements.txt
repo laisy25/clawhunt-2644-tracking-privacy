@@ -1,0 +1,3 @@
+# Synthetic fixture: not on the denylist, must still be caught by the allowlist.
+fastapi==0.115.0
+novel-insight-sdk==1.0.0
