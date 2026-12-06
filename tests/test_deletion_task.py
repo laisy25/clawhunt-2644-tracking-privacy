@@ -165,6 +165,52 @@ def test_failed_request_is_requeued_and_completes(engine, monkeypatch):
         assert stored.attempts == 2
 
 
+def test_aggregate_anon_collision_merges_counts(engine):
+    from app.deletion.service import anonymise_anon_id
+
+    factory = db.get_session_factory()
+    with factory() as session:
+        session.add(
+            TrackIdentityLink(
+                org_id="org-a", site_id="site-1", contact_id="contact-1", anon_id="anon-1"
+            )
+        )
+        session.add(
+            TrackDailyAggregate(
+                org_id="org-a",
+                site_id="site-1",
+                stat_date="2026-12-05",
+                event_key="page_view",
+                anon_id="anon-1",
+                contact_id="contact-1",
+                event_count=2,
+            )
+        )
+        session.add(
+            TrackDailyAggregate(
+                org_id="org-a",
+                site_id="site-1",
+                stat_date="2026-12-05",
+                event_key="page_view",
+                anon_id=anonymise_anon_id("anon-1"),
+                contact_id=None,
+                event_count=7,
+            )
+        )
+        enqueue_deletion(session, org_id="org-a", site_id="site-1", contact_id="contact-1")
+        session.commit()
+
+    results = run_pending(factory)
+    assert results[0]["status"] == "completed"
+
+    with factory() as session:
+        rows = session.scalars(select(TrackDailyAggregate)).all()
+        assert len(rows) == 1
+        assert rows[0].event_count == 9
+        assert rows[0].contact_id is None
+        assert rows[0].anon_id == anonymise_anon_id("anon-1")
+
+
 def test_deletion_batches_cover_every_page_of_raw_events(engine):
     factory = db.get_session_factory()
     with factory() as session:

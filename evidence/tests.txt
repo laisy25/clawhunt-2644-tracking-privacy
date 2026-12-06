@@ -1,5 +1,5 @@
 # ClawHunt #2644 verification transcript
-# generated: 2026-12-06 08:19:10
+# generated: 2026-12-06 08:21:05
 # python: 3.14.0
 # node: v24.14.0
 
@@ -8,25 +8,25 @@
 ==============================================================================
 ============================= test session starts =============================
 platform win32 -- Python 3.14.0, pytest-9.2.0, pluggy-1.7.0
-Using --randomly-seed=896910721
+Using --randomly-seed=2333947610
 rootdir: C:\Users\36315\Documents\deepseek-harness\default-workspace\deliveries\clawhunt-2644
 configfile: pytest.ini
 testpaths: tests
 plugins: anyio-4.15.1, hypothesis-6.170.28, asyncio-1.5.0, cov-7.1.0, randomly-5.1.0, rerunfailures-16.7, xdist-3.8.0
 asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
-collected 52 items
+collected 53 items
 
-tests\test_deletion_task.py ......                                       [ 11%]
-tests\test_inventory_doc.py ...                                          [ 17%]
-tests\test_sdk_node_suite.py .                                           [ 19%]
-tests\test_registry.py ....                                              [ 26%]
-tests\test_track_api.py ........                                         [ 42%]
-tests\test_device_identifier_scan.py ..                                  [ 46%]
-tests\test_scrub_pii.py .......................                          [ 90%]
-tests\test_dependency_manifest.py .....                                  [100%]
+tests\test_sdk_node_suite.py .                                           [  1%]
+tests\test_registry.py ....                                              [  9%]
+tests\test_device_identifier_scan.py ..                                  [ 13%]
+tests\test_scrub_pii.py .......................                          [ 56%]
+tests\test_dependency_manifest.py .....                                  [ 66%]
+tests\test_track_api.py ........                                         [ 81%]
+tests\test_inventory_doc.py ...                                          [ 86%]
+tests\test_deletion_task.py .......                                      [100%]
 
 ============================== warnings summary ===============================
-tests/test_track_api.py::test_event_catalog_exposes_thirteen_events
+tests/test_track_api.py::test_deletion_request_runs_through_worker
   C:\Users\36315\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
@@ -36,25 +36,25 @@ tests/test_track_api.py::test_unknown_event_is_rejected
     result = context.run(func, *args)
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======================= 52 passed, 3 warnings in 3.64s ========================
+======================= 53 passed, 3 warnings in 3.73s ========================
 
 ==============================================================================
 2. node --test (4 files)
 ==============================================================================
-✔ the SDK knows exactly 13 unique events (0.5721ms)
-✔ identity linkage flags are explicit (0.1331ms)
-✔ SDK source never touches device identifiers or built-in analytics (3.1033ms)
-✔ shared vectors: four sensitive formats are replaced (0.8546ms)
-✔ scrubbed text is stable when scrubbed twice (0.2632ms)
-✔ nested props are scrubbed recursively (0.6084ms)
-✔ numeric values matching a sensitive format are replaced (0.0923ms)
-✔ placeholders are never re-matched (0.0934ms)
-✔ track() scrubs before the transport sees the payload (1.014ms)
-✔ non-linked event strips contact_id in queue (2.1052ms)
-✔ unknown events and missing anonId are rejected locally (0.3388ms)
-✔ failed flush keeps the queue and retry sends it exactly once (0.7309ms)
-✔ queue is bounded and counts dropped events (0.1933ms)
-✔ maxBatch above the server limit is refused (0.0993ms)
+✔ the SDK knows exactly 13 unique events (0.5764ms)
+✔ identity linkage flags are explicit (0.1277ms)
+✔ SDK source never touches device identifiers or built-in analytics (4.0162ms)
+✔ shared vectors: four sensitive formats are replaced (1.146ms)
+✔ scrubbed text is stable when scrubbed twice (0.2516ms)
+✔ nested props are scrubbed recursively (0.5615ms)
+✔ numeric values matching a sensitive format are replaced (0.0818ms)
+✔ placeholders are never re-matched (0.0905ms)
+✔ track() scrubs before the transport sees the payload (1.1577ms)
+✔ non-linked event strips contact_id in queue (1.6022ms)
+✔ unknown events and missing anonId are rejected locally (0.2979ms)
+✔ failed flush keeps the queue and retry sends it exactly once (0.6585ms)
+✔ queue is bounded and counts dropped events (0.169ms)
+✔ maxBatch above the server limit is refused (0.0957ms)
 ℹ tests 14
 ℹ suites 0
 ℹ pass 14
@@ -62,7 +62,7 @@ tests/test_track_api.py::test_unknown_event_is_rejected
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 148.5438
+ℹ duration_ms 135.6591
 
 ==============================================================================
 3. tools/check_dependencies.py (acceptance #3)

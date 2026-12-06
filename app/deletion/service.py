@@ -155,9 +155,26 @@ def _anonymise_aggregates(
         if not rows:
             break
         for row in rows:
-            row.contact_id = None
-            row.anon_id = anonymise_anon_id(row.anon_id, secret)
-            row.updated_at = utcnow()
+            target = anonymise_anon_id(row.anon_id, secret)
+            existing = session.scalars(
+                select(TrackDailyAggregate).where(
+                    TrackDailyAggregate.org_id == org_id,
+                    TrackDailyAggregate.stat_date == row.stat_date,
+                    TrackDailyAggregate.event_key == row.event_key,
+                    TrackDailyAggregate.anon_id == target,
+                    TrackDailyAggregate.id != row.id,
+                )
+            ).first()
+            if existing is not None:
+                # The deterministic HMAC landed on an existing anonymous row:
+                # merge counts so uq_track_agg_key is never violated.
+                existing.event_count += row.event_count
+                existing.updated_at = utcnow()
+                session.delete(row)
+            else:
+                row.contact_id = None
+                row.anon_id = target
+                row.updated_at = utcnow()
         total += len(rows)
         session.commit()
     return total
