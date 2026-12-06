@@ -91,6 +91,32 @@ await tracker.flushWithRetry({ retries: 2 });
 （PostgreSQL）认领任务，多实例可并行；失败记录 `last_error` 并支持重新入队；
 重复执行 completed 请求直接跳过。
 
+## 数据库迁移
+
+- 生产：`migrations/versions/0001_tracking_privacy.py` 是 Alembic 迁移脚本（5 张表、
+  `ix_track_event_org_contact`、`uq_track_agg_key` 等索引与唯一键），按独立迁移工单执行：
+  `alembic upgrade head`；
+- 本地与测试：`db.create_all()` 由 `app/core/models.py` 直接建表，字段与迁移脚本一致；
+- 迁移脚本不在 pytest 中执行，避免测试依赖数据库服务；表结构以 `models.py` 为单一事实源。
+
+## PostgreSQL 16 冒烟
+
+`scripts/pg_smoke.py` 在真实 PostgreSQL 16.9 上建表、种入虚构数据，验证注销任务与
+`SKIP LOCKED` 双 worker 行为：
+
+```bash
+PG_URL=postgresql+psycopg://postgres@127.0.0.1:5432/track2644 \
+TRACK_DB_URL=$PG_URL TRACK_ANON_SALT=dev-only-salt python scripts/pg_smoke.py
+```
+
+本机实测输出见 `evidence/pg-smoke.txt`。
+
+## 盐缺失时的降级
+
+`TRACK_ANON_SALT` 未配置时，注销任务不会写入任何匿名化结果：该请求置为 `failed` 并记录
+`last_error`，worker 继续处理其他请求，不阻塞队列；补齐环境变量后调用
+`requeue_failed()` 重新入队即可。哈希与删除在同一事务边界内，失败不会留下半删除状态。
+
 ## 与相邻工单的对接点
 
 | 依赖 | 当前实现 | 替换方式 |
